@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Golden hour</title>
+<meta name="claude:search" content="En enkel mobilapp som viser soloppgang, solnedgang, golden hour og blå time for et valgt sted og dato. Solbanen tegnes som en kurve over døgnet med gylne og blå felt, og en stor nedtelling viser hva som skjer neste gang. Mørk nattehimmel med gull som aksent, laget for iPhone.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e1330">
+<meta name="apple-mobile-web-app-title" content="Golden hour">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rolig, varm, kortfattet – som en lomme-almanakk for fotografer
+   IDEA: et solur for døgnet – solens bane over horisonten, med de gylne og blå beltene markert
+   PICTURE: stor kurve over 24 timer med golden-belte, blått belte, horisont og sola der den er nå
+   COLOUR and TYPE: nattblå grunn i begge temaer, gull #ffb84d som aksent, blå time #6d8cff; Manrope
+   LAYOUT: én kolonne for telefon: sted og dato, nedtelling, kurve, morgen- og kveldskort */
+:root{color-scheme:dark;--bg:#0e1330;--bg2:#161c42;--ink:#f3f1ea;--mut:#a5abc8;--gold:#ffb84d;--gold2:#ff8a3d;--blue:#6d8cff;--line:#2a3160}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0%,#1d2456 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) max(env(safe-area-inset-right),18px) calc(env(safe-area-inset-bottom) + 28px) max(env(safe-area-inset-left),18px)}
+button,input,select{font:inherit;color:inherit}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.place{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:0 16px;height:44px;cursor:pointer;font-weight:600}
+.place svg{flex:none}
+.dnav{display:flex;align-items:center;gap:4px}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);cursor:pointer;font-size:20px;line-height:1}
+.today{height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.date{margin:18px 0 2px;color:var(--mut);font-size:15px}
+.next{margin:0;font-size:clamp(34px,10vw,48px);line-height:1.05;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.next em{font-style:normal;color:var(--gold)}
+.sub{margin:6px 0 0;color:var(--mut)}
+.now{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600}
+.now.g{background:rgba(255,184,77,.16);color:var(--gold)}.now.b{background:rgba(109,140,255,.18);color:#a9bbff}
+.fig{position:relative;height:230px;margin:18px -6px 6px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.cards{display:grid;gap:12px;margin-top:8px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.card h2{margin:0 0 6px;font-size:15px;color:var(--mut);font-weight:600}
+.big{font-size:30px;font-weight:800;letter-spacing:-.01em;color:var(--gold);white-space:nowrap}
+.big small{font-size:15px;color:var(--mut);font-weight:600;margin-left:6px}
+.rows{list-style:none;margin:10px 0 0;padding:0}
+.rows li{display:grid;grid-template-columns:4.2em 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.rows b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.foot{margin-top:18px;color:var(--mut);font-size:13px}
+.sheet{position:fixed;inset:0;background:rgba(5,8,25,.7);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.panel{background:var(--bg2);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);max-height:85vh;overflow:auto}
+.panel h3{margin:0 0 12px;font-size:20px}
+.cities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cities button,.geo,.ok{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;padding:0 14px}
+.cities button.sel{border-color:var(--gold);color:var(--gold)}
+.geo{width:100%;margin-bottom:10px;text-align:center;font-weight:600}
+.msg{color:var(--mut);font-size:14px;min-height:1em;margin:6px 0}
+.coord{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:12px}
+.coord input{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.ok{background:var(--gold);color:#241500;border:0;font-weight:800;text-align:center}
+@media (prefers-reduced-motion:no-preference){#sun{transition:cx .6s,cy .6s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <button class="place" id="placeBtn" aria-label="Velg sted"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="placeName">Oslo</span></button>
+    <div class="dnav">
+      <button class="ib" id="prev" aria-label="Forrige dag">‹</button>
+      <button class="today" id="todayBtn">I dag</button>
+      <button class="ib" id="next" aria-label="Neste dag">›</button>
+    </div>
+  </div>
+  <p class="date" id="date"></p>
+  <h1 class="next" id="nextTxt">…</h1>
+  <p class="sub" id="nextSub"></p>
+  <span class="now" id="nowPill" hidden></span>
+  <div class="fig"><svg id="arc" role="img" aria-label="Solens høyde gjennom døgnet"></svg></div>
+  <div class="cards" id="cards"></div>
+  <p class="foot">Golden hour: sola mellom 6° over og 4° under horisonten. Blå time: 4–6° under. Tidene er beregnet på telefonen og er omtrentlige (±1–2 min).</p>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="panel" role="dialog" aria-label="Velg sted">
+    <h3>Velg sted</h3>
+    <button class="geo" id="geoBtn">Bruk min posisjon</button>
+    <p class="msg" id="msg"></p>
+    <div class="cities" id="cities"></div>
+    <form class="coord" id="coordForm">
+      <input id="lat" inputmode="decimal" placeholder="Breddegrad" aria-label="Breddegrad">
+      <input id="lon" inputmode="decimal" placeholder="Lengdegrad" aria-label="Lengdegrad">
+      <button class="ok">OK</button>
+    </form>
+  </div>
+</div>
+
+<script>
+{
+const CITIES=[["Oslo",59.913,10.752],["Bergen",60.392,5.324],["Trondheim",63.430,10.395],["Stavanger",58.970,5.733],["Kristiansand",58.146,7.996],["Ålesund",62.472,6.155],["Lillehammer",61.115,10.466],["Bodø",67.280,14.405],["Lofoten",68.234,14.568],["Tromsø",69.649,18.956]];
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const saved=store.get("gh-place");
+let place=saved||{name:"Oslo",lat:59.913,lon:10.752};
+let offset=0;
+
+// Solens høyde (SunCalc-algoritmen), grader
+const rad=Math.PI/180;
+function alt(ms,lat,lon){
+  const d=ms/864e5-0.5+2440588-2451545;
+  const M=rad*(357.5291+0.98560028*d);
+  const C=rad*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M));
+  const L=M+C+rad*102.9372+Math.PI, e=rad*23.4397;
+  const dec=Math.asin(Math.sin(e)*Math.sin(L));
+  const ra=Math.atan2(Math.sin(L)*Math.cos(e),Math.cos(L));
+  const H=rad*(280.16+360.9856235*d)+rad*lon-ra, phi=rad*lat;
+  return Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H))/rad;
+}
+function dayStart(off){const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate()+off)}
+function analyze(start){
+  const t0=start.getTime(),end=new Date(start.getFullYear(),start.getMonth(),start.getDate()+1).getTime();
+  const n=Math.round((end-t0)/6e4),a=[];
+  for(let i=0;i<=n;i++)a.push(alt(t0+i*6e4,place.lat,place.lon));
+  const cross=(th,up)=>{const r=[];for(let i=0;i<n;i++){const x=a[i]-th,y=a[i+1]-th;if(x*y<=0&&a[i]!==a[i+1]&&(up?a[i+1]>a[i]:a[i+1]<a[i]))r.push(new Date(t0+(i+(th-a[i])/(a[i+1]-a[i]))*6e4))}return r};
+  const R=(th)=>cross(th,true)[0]||null, S=(th)=>{const s=cross(th,false);return s[s.length-1]||null};
+  let pk=0;a.forEach((v,i)=>{if(v>a[pk])pk=i});
+  return{t0,n,a,max:a[pk],min:Math.min(...a),noon:new Date(t0+pk*6e4),
+    b1:R(-6),g1:R(-4),rise:R(-0.833),g1e:R(6),g2:S(6),set:S(-0.833),b2:S(-4),b2e:S(-6)};
+}
+const fmt=d=>d?d.toLocaleTimeString("nb-NO",{hour:"2-digit",minute:"2-digit"}):"–";
+const dur=(a,b)=>{if(!a||!b)return"";const m=Math.round((b-a)/6e4);return m>=60?`${Math.floor(m/60)} t ${m%60} min`:`${m} min`};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function events(D){
+  return[[D.b1,"Blå time starter"],[D.g1,"Golden hour starter"],[D.rise,"Soloppgang"],[D.g1e,"Golden hour slutter"],
+    [D.g2,"Golden hour starter"],[D.set,"Solnedgang"],[D.b2,"Blå time starter"],[D.b2e,"Blå time slutter"]].filter(e=>e[0]);
+}
+function renderNext(){
+  const now=new Date(),A=analyze(dayStart(0)),B=analyze(dayStart(1));
+  const ev=[...events(A),...events(B)].filter(e=>e[0]>now).sort((x,y)=>x[0]-y[0])[0];
+  if(ev){
+    const m=Math.max(1,Math.round((ev[0]-now)/6e4)),h=Math.floor(m/60);
+    $("nextTxt").innerHTML=`${esc(ev[1])} om <em>${h?h+" t ":""}${m%60} min</em>`;
+    $("nextSub").textContent=`kl. ${fmt(ev[0])}${ev[0].getDate()!==now.getDate()?" i morgen":""}`;
+  }else{$("nextTxt").textContent="Ingen golden hour de neste dagene";$("nextSub").textContent="Polarnatt eller midnattssol her nå."}
+  const h=alt(now.getTime(),place.lat,place.lon),p=$("nowPill");
+  if(h<=6&&h>=-4){p.hidden=false;p.className="now g";p.textContent="Golden hour nå"}
+  else if(h<-4&&h>=-6){p.hidden=false;p.className="now b";p.textContent="Blå time nå"}
+  else p.hidden=true;
+}
+
+function drawArc(D){
+  const s=$("arc"),W=s.clientWidth||340,H=s.clientHeight||230,pad=24,bot=H-26;
+  const top=Math.max(14,D.max+4),lo=Math.min(-14,Math.max(D.min-2,-40));
+  const X=i=>pad+(W-2*pad)*i/D.n,Y=v=>10+(bot-10)*(top-v)/(top-lo);
+  let path="";for(let i=0;i<=D.n;i+=4)path+=(i?"L":"M")+X(i).toFixed(1)+" "+Y(D.a[i]).toFixed(1);
+  const band=(a,b,c,o)=>`<rect x="${pad}" y="${Y(a)}" width="${W-2*pad}" height="${Y(b)-Y(a)}" fill="${c}" opacity="${o}"/>`;
+  const ticks=[0,6,12,18,24].map(h=>`<text x="${X(h*60*D.n/1440)}" y="${H-6}" text-anchor="middle" fill="#a5abc8" font-size="12">${String(h).padStart(2,"0")}</text>`).join("");
+  let sun="";
+  if(offset===0){const i=(Date.now()-D.t0)/6e4;if(i>=0&&i<=D.n){const v=D.a[Math.round(i)];sun=`<circle cx="${X(i)}" cy="${Y(v)}" r="14" fill="#ffb84d" opacity=".25"/><circle id="sun" cx="${X(i)}" cy="${Y(v)}" r="7" fill="#ffd27a" stroke="#fff" stroke-width="1.5"/>`}}
+  s.innerHTML=`<defs><clipPath id="cg"><rect x="0" y="${Y(6)}" width="${W}" height="${Y(-4)-Y(6)}"/></clipPath><clipPath id="cb"><rect x="0" y="${Y(-4)}" width="${W}" height="${Y(-6)-Y(-4)}"/></clipPath>
+  <linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb84d" stop-opacity=".05"/><stop offset="1" stop-color="#ff8a3d" stop-opacity=".28"/></linearGradient></defs>
+  <rect x="${pad}" y="${Y(6)}" width="${W-2*pad}" height="${Y(-4)-Y(6)}" fill="url(#gg)"/>${band(-4,-6,"#6d8cff",.22)}
+  <line x1="${pad}" x2="${W-pad}" y1="${Y(0)}" y2="${Y(0)}" stroke="#f3f1ea" stroke-opacity=".45" stroke-dasharray="3 4"/>
+  <text x="${W-pad}" y="${Y(6)-5}" text-anchor="end" fill="#ffb84d" font-size="12">golden hour</text>
+  <text x="${W-pad}" y="${Y(-6)+14}" text-anchor="end" fill="#a9bbff" font-size="12">blå time</text>
+  <path d="${path}" fill="none" stroke="#f3f1ea" stroke-opacity=".35" stroke-width="2"/>
+  <path d="${path}" fill="none" stroke="#ffb84d" stroke-width="3.5" clip-path="url(#cg)"/>
+  <path d="${path}" fill="none" stroke="#8aa2ff" stroke-width="3.5" clip-path="url(#cb)"/>${ticks}${sun}`;
+}
+
+function card(title,big,bigSub,rows){
+  return`<section class="card"><h2>${title}</h2><div class="big">${big}${bigSub?`<small>${bigSub}</small>`:""}</div><ul class="rows">${rows.map(r=>`<li><b>${r[0]}</b><span><i class="dot" style="background:${r[2]}"></i>${r[1]}</span></li>`).join("")}</ul></section>`;
+}
+let D;
+function render(){
+  D=analyze(dayStart(offset));
+  const dt=dayStart(offset);
+  $("date").textContent=dt.toLocaleDateString("nb-NO",{weekday:"long",day:"numeric",month:"long"})+(offset===0?" · i dag":"");
+  $("placeName").textContent=place.name;
+  const G="#ffb84d",B="#8aa2ff",S="#f3f1ea";let html="";
+  if(D.max<-6){html=card("Polarnatt","Ingen golden hour","",[["","Sola holder seg godt under horisonten hele døgnet.",B]])}
+  else if(D.min>6){html=card("Midnattssol","Ingen golden hour","",[["","Sola er over 6° hele døgnet.",G]])}
+  else if(!D.g1e){
+    html=card(D.rise?"Golden hour hele dagen":"Golden hour midt på dagen",`${fmt(D.g1)}–${fmt(D.b2)}`,dur(D.g1,D.b2),[
+      [fmt(D.b1),"Blå time starter",B],[fmt(D.rise),D.rise?"Soloppgang":"Sola står ikke opp",S],[fmt(D.noon),`Høyest på himmelen (${D.max.toFixed(1)}°)`,G],[fmt(D.set),"Solnedgang",S],[fmt(D.b2e),"Blå time slutter",B]]);
+  }else{
+    html=card("Morgen",`${fmt(D.g1)}–${fmt(D.g1e)}`,dur(D.g1,D.g1e),[[fmt(D.b1),"Blå time starter",B],[fmt(D.g1),"Golden hour starter",G],[fmt(D.rise),"Soloppgang",S],[fmt(D.g1e),"Golden hour slutter",G]])
+        +card("Kveld",`${fmt(D.g2)}–${fmt(D.b2)}`,dur(D.g2,D.b2),[[fmt(D.g2),"Golden hour starter",G],[fmt(D.set),"Solnedgang",S],[fmt(D.b2),"Blå time starter",B],[fmt(D.b2e),"Blå time slutter",B]]);
+  }
+  if(D.rise&&D.set)html+=`<p class="foot" style="margin:2px 4px 0">Dagslys: ${dur(D.rise,D.set)}</p>`;
+  $("cards").innerHTML=html;
+  drawArc(D);renderNext();
+}
+
+// Steder
+function setPlace(p){place=p;store.set("gh-place",p);$("sheet").classList.remove("on");render()}
+function renderCities(){$("cities").innerHTML=CITIES.map((c,i)=>`<button type="button" data-i="${i}" class="${c[0]===place.name?"sel":""}">${c[0]}</button>`).join("")}
+$("cities").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const c=CITIES[b.dataset.i];setPlace({name:c[0],lat:c[1],lon:c[2]})});
+$("placeBtn").addEventListener("click",()=>{renderCities();$("msg").textContent="";$("lat").value=place.lat;$("lon").value=place.lon;$("sheet").classList.add("on")});
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("sheet").classList.remove("on")});
+function locate(silent){
+  const fail=()=>{if(!silent)$("msg").textContent="Fikk ikke tilgang til posisjon. Sjekk Innstillinger › Personvern › Stedstjenester › Safari, eller velg et sted."};
+  try{if(!navigator.geolocation)return fail();if(!silent)$("msg").textContent="Henter posisjon …";
+    navigator.geolocation.getCurrentPosition(p=>setPlace({name:"Min posisjon",lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)}),fail,{timeout:10000,maximumAge:6e5})}catch(e){fail()}
+}
+$("geoBtn").addEventListener("click",()=>locate(false));
+$("coordForm").addEventListener("submit",e=>{e.preventDefault();
+  const la=parseFloat($("lat").value.replace(",",".")),lo=parseFloat($("lon").value.replace(",","."));
+  if(isNaN(la)||isNaN(lo)||Math.abs(la)>90||Math.abs(lo)>180){$("msg").textContent="Ugyldige koordinater.";return}
+  setPlace({name:`${la.toFixed(2)}°, ${lo.toFixed(2)}°`,lat:la,lon:lo});
+});
+$("prev").addEventListener("click",()=>{offset--;render()});
+$("next").addEventListener("click",()=>{offset++;render()});
+$("todayBtn").addEventListener("click",()=>{offset=0;render()});
+const ro=new ResizeObserver(()=>D&&drawArc(D));ro.observe($("arc"));
+setInterval(()=>{renderNext();if(offset===0&&D)drawArc(D)},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+render();
+if(!saved||saved.name==="Min posisjon")locate(true);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
