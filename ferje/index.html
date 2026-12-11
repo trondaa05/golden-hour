@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vassøy-båt">
+<meta name="theme-color" content="#0b2a3c">
+<title>Vassøy–Stavanger</title>
+<meta name="claude:search" content="Rutetider for bilferje og hurtigbåt mellom Vassøy og Stavanger (Fiskepirterminalen). Viser neste avgang med nedtelling og dagens avganger i begge retninger, med filter for båttype og ukedag. Mørk havblå mobilvennlig ruteoversikt, som en avgangstavle på kaia.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rolig og praktisk, som et skilt på kaia
+   IDEA: avgangstavla på ferjekaia, lesbar med kald hånd i vinden
+   PICTURE: stor "neste avgang"-tavle med nedtelling og bølgelinje
+   COLOUR+TYPE: fjordblå grunn, signalrød for bilferje, sjøgrønn for hurtigbåt; Barlow Condensed for tider
+   LAYOUT: én kolonne: retningsbryter, neste-tavle, filtre, liste */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef4f6,#081e2b);--card:light-dark(#ffffff,#0e2d3f);--ink:light-dark(#0b2230,#e9f2f5);
+--mute:light-dark(#557080,#8fb0bf);--line:light-dark(#d3e1e7,#1b4258);
+--fer:light-dark(#c8341f,#ff6a4d);--bat:light-dark(#007a73,#39d0bf);--sea:#0b2a3c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+.t{font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;color:var(--mute);margin:6px 0 12px;display:flex;justify-content:space-between}
+.dir{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px}
+.dir b{font:700 26px/1.1 "Barlow Condensed",sans-serif;padding:8px 10px}
+.dir b:last-child{text-align:right}
+.swap{width:48px;height:48px;border-radius:50%;border:0;background:var(--sea);color:#fff;font-size:22px;cursor:pointer}
+.swap:focus-visible,button:focus-visible{outline:3px solid var(--bat);outline-offset:2px}
+.board{margin:14px 0;background:var(--sea);color:#fff;border-radius:20px;padding:20px 20px 0;overflow:hidden;position:relative}
+.board small{display:block;color:#9fc3d3;font-size:14px}
+.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:4px 0}
+.big strong{font:700 clamp(64px,22vw,104px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.big span{font:500 22px/1.2 "Barlow Condensed",sans-serif;color:#d6e8ef}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.tag.f{background:#ff6a4d;color:#2a0a04}.tag.b{background:#39d0bf;color:#032a26}
+.alt{margin:10px 0 0;font-size:15px;color:#d6e8ef}
+.wave{display:block;width:calc(100% + 40px);margin:14px -20px 0;height:34px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.chips button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 16px Barlow,sans-serif;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ol{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+li{display:grid;grid-template-columns:5.2em 1fr auto;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li .tm{font:700 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+li .info{font-size:14px;color:var(--mute);line-height:1.3}
+li .info b{color:var(--ink);font-weight:600}
+li .tag.f{background:color-mix(in srgb,var(--fer) 16%,transparent);color:var(--fer)}
+li .tag.b{background:color-mix(in srgb,var(--bat) 16%,transparent);color:var(--bat)}
+li.past{opacity:.38}li.next{background:color-mix(in srgb,var(--bat) 10%,transparent)}
+.empty{padding:18px;color:var(--mute)}
+.rt{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);margin:-4px 0 10px}
+.rt i{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.rt.ok i{background:var(--bat)}.rt.err i{background:var(--fer)}
+.rt button{margin-left:auto;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px Barlow,sans-serif;cursor:pointer}
+.sit{background:color-mix(in srgb,#f2a900 18%,var(--card));border:1px solid color-mix(in srgb,#f2a900 50%,transparent);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.sit p{margin:4px 0}
+.late{color:light-dark(#b25e00,#ffb347);font-weight:600}
+li .tm s,.big s{opacity:.55;font-size:.6em;margin-left:4px}
+li.cx .tm{text-decoration:line-through;opacity:.6}
+.cxl{color:var(--fer);font-weight:600}
+.note{font-size:14px;color:var(--mute);margin-top:18px}
+.note a{color:var(--bat)}
+@media(prefers-reduced-motion:no-preference){.wave path{animation:w 6s ease-in-out infinite alternate}@keyframes w{to{transform:translateX(-30px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="t"><span>Vassøy ⇄ Stavanger</span><span id="clock"></span></div>
+  <div class="dir">
+    <b id="from">Vassøy</b>
+    <button class="swap" id="swap" aria-label="Bytt retning">⇄</button>
+    <b id="to">Stavanger</b>
+  </div>
+
+  <section class="board" aria-live="polite">
+    <small id="nlabel">Neste avgang</small>
+    <div class="big"><strong id="ntime">–</strong><span id="nin"></span></div>
+    <div id="ntag"></div>
+    <p class="alt" id="nalt"></p>
+    <svg class="wave" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-40 18 Q-20 8 0 18 T40 18 T80 18 T120 18 T160 18 T200 18 T240 18 T280 18 T320 18 T360 18 T400 18 T440 18 V34 H-40Z" fill="#14435c"/>
+      <path d="M-40 24 Q-20 16 0 24 T40 24 T80 24 T120 24 T160 24 T200 24 T240 24 T280 24 T320 24 T360 24 T400 24 T440 24 V34 H-40Z" fill="#1d5a78"/>
+    </svg>
+  </section>
+
+  <div class="rt" id="rt"><i></i><span id="rtt">Henter sanntid…</span><button id="rf">Oppdater</button></div>
+  <div class="sit" id="sit" hidden></div>
+  <div class="chips" id="type">
+    <button data-v="all" aria-pressed="true">Alle</button>
+    <button data-v="f" aria-pressed="false">Bilferje</button>
+    <button data-v="b" aria-pressed="false">Hurtigbåt</button>
+  </div>
+  <div class="chips" id="day"></div>
+  <ol id="list"></ol>
+
+  <p class="note">
+    Bilferja (rute 898) går fra Vassøy ferjekai, ca. 18 min. Hurtigbåten (rute 800, Byøyene) går fra Vassøy hurtigbåtkai, og noen turer går en runde innom andre øyer først.
+    Rutetider gjelder fra 9. desember 2026. Julaften, 1. og 2. juledag, nyttårsaften og 1. januar har egne tider.
+    Sanntid (forsinkelser og innstillinger) hentes fra Entur for de neste 24 timene. Uten nett vises rutetabellen.
+    Legg appen på Hjem-skjermen: Del › Legg til på Hjem-skjerm. Mer info hos <a href="https://www.kolumbus.no/reise/rutetabeller/bat-og-ferje/byoyene/">Kolumbus</a> eller <a href="https://entur.no">Entur</a>.
+  </p>
+</div>
+
+<script>
+{
+// Rutedata. Hver avgang: [avgang, ankomst|null, merknad?]. Merknad: "xm" = ikke mandag, "om" = kun mandag
+const D={
+ f:{ // Bilferje 898
+  VS:{wd:["05:15","06:10","07:10","08:10","09:15","10:30","11:30","13:15","14:15","15:15","16:15","17:15","18:15","19:15","20:15","21:15","22:15"],
+      sa:["08:15","09:15","10:15","11:15","12:15","13:15","14:15","15:15","16:15","17:15","18:15","19:15"],
+      su:["09:15","10:15","11:15","13:15","14:15","15:15","16:15","17:15","18:15","19:15","20:15","21:15"]},
+  SV:{wd:["05:40","06:40","07:40","08:45","09:45","11:00","12:45","13:45","14:45","15:45","16:45","17:45","18:45","19:45","20:45","21:45","22:45"],
+      sa:["08:45","09:45","10:45","11:45","12:45","13:45","14:45","15:45","16:45","17:45","18:45","19:45"],
+      su:["09:45","10:45","12:45","13:45","14:45","15:45","16:45","17:45","18:45","19:45","20:45","21:45"]}
+ },
+ b:{ // Hurtigbåt 800
+  VS:{wd:[["00:10","00:40","xm"],["00:25","00:55","om"],["01:10","01:40","xm"],["01:25","01:55","om"],["05:15","05:25"],["06:35","06:50"],["07:35","07:50"],["08:35","08:50"],["10:25","11:00"],["12:45","13:00"],["13:25","14:00"],["14:25","15:00"],["15:25","16:00"],["16:25","17:00"],["17:25","18:00"],["18:45","19:00"],["19:30","20:30"],["21:25","22:00"],["22:30",null],["23:30","23:45"]],
+      sa:[["00:25","00:55"],["01:40","02:10"],["03:10","03:40"],["06:05","06:15"],["07:00","07:15"],["07:40",null],["08:35","08:50"],["10:20","10:55"],["12:55","13:30"],["15:45","16:00"],["16:25","17:00"],["18:40","19:15"],["20:55","21:10"],["22:00","22:15"],["22:40",null],["23:40","23:55"]],
+      su:[["00:25","00:55"],["01:40","02:10"],["03:10","03:40"],["07:00","07:15"],["07:55",null],["08:50","09:05"],["10:20","10:55"],["12:55","13:30"],["15:45","16:00"],["16:25","17:00"],["18:40","19:15"],["20:55","21:10"],["22:00","22:15"],["22:40",null],["23:40","23:55"]]},
+  SV:{wd:[["00:00","00:10","xm"],["00:15","00:25","om"],["01:00","01:10","xm"],["01:15","01:25","om"],["05:00","05:15"],["06:05","06:35"],["07:05","07:35"],["08:05","08:35"],["10:15","10:25"],["12:15","12:45"],["13:15","13:25"],["14:15","14:25"],["15:15","15:25"],["16:15","16:25"],["17:15","17:25"],["18:15","18:45"],["19:20","19:30"],["21:15","21:25"],["22:20","22:30"]],
+      sa:[["00:15","00:25"],["01:30","01:40"],["03:00","03:10"],["05:50","06:05"],["06:30","07:00"],["07:30","07:40"],["10:10","10:20"],["12:45","12:55"],["15:15","15:45"],["16:15","16:25"],["18:30","18:40"],["20:00","20:55"],["21:30","22:00"],["22:30","22:40"]],
+      su:[["00:15","00:25"],["01:30","01:40"],["03:00","03:10"],["06:30","07:00"],["07:45","07:55"],["10:10","10:20"],["12:45","12:55"],["15:15","15:45"],["16:15","16:25"],["18:30","18:40"],["20:00","20:55"],["21:30","22:00"],["22:30","22:40"]]}
+ }
+};
+const add18=t=>{let m=toM(t)+18;return fmt(m)};
+const toM=t=>{const[h,m]=t.split(":");return +h*60+ +m};
+const fmt=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const DAYN=["søndag","mandag","tirsdag","onsdag","torsdag","fredag","lørdag"];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+let dir=store.get("vs-dir","VS"), type=store.get("vs-type","all"), dayOff=0;
+
+// Klokka i Norge, uansett hvor telefonen står
+const FMT=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Oslo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+function parts(d){const p=FMT.formatToParts(d);const g=k=>+p.find(x=>x.type===k).value;return {y:g("year"),mo:g("month"),d:g("day"),min:g("hour")*60+g("minute"),sec:g("second")}}
+const oslo=()=>parts(new Date());
+const ymd=o=>o.y+"-"+String(o.mo).padStart(2,"0")+"-"+String(o.d).padStart(2,"0");
+function dateFor(off){const o=oslo();return new Date(Date.UTC(o.y,o.mo-1,o.d+off))}
+const ymdOff=off=>dateFor(off).toISOString().slice(0,10); // UTC-dato bygd fra Oslo-dato, trygt
+function dayType(dt){
+  const md=(dt.getUTCMonth()+1)*100+dt.getUTCDate(), wd=dt.getUTCDay();
+  const special=[1224,1231].includes(md);
+  if([1225,1226,101].includes(md))return {k:"su",wd,special:false,holiday:true};
+  return {k:wd===0?"su":wd===6?"sa":"wd",wd,special,holiday:false};
+}
+
+// ---- Sanntid fra Entur ----
+const STOPS={V:["NSR:StopPlace:26216","NSR:StopPlace:26219"],S:["NSR:StopPlace:28232","NSR:StopPlace:28229"]};
+const LINE={"898":"f","800":"b"};
+let RT=null, RTtime=null, RTerr=false, SIT=[];
+const Q=`query($ids:[String]!){stopPlaces(ids:$ids){id estimatedCalls(numberOfDepartures:150,timeRange:86400,arrivalDeparture:departures,includeCancelledTrips:true){aimedDepartureTime expectedDepartureTime aimedArrivalTime expectedArrivalTime cancellation realtime destinationDisplay{frontText} serviceJourney{line{publicCode}} situations{summary{value language} description{value language}}}}}`;
+async function loadRT(){
+  $("rtt").textContent="Henter sanntid…";
+  try{
+    const r=await fetch("https://api.entur.io/journey-planner/v3/graphql",{method:"POST",
+      headers:{"Content-Type":"application/json","ET-Client-Name":"privat-vassoyferje"},
+      body:JSON.stringify({query:Q,variables:{ids:[...STOPS.V,...STOPS.S]}})});
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json(); if(!j.data)throw new Error("data");
+    const m=new Map(), sit=new Map();
+    for(const sp of j.data.stopPlaces||[]){
+      if(!sp)continue;
+      const side=STOPS.V.includes(sp.id)?"VS":"SV";
+      for(const c of sp.estimatedCalls||[]){
+        const k=LINE[c.serviceJourney?.line?.publicCode]; if(!k)continue;
+        const a=parts(new Date(c.aimedDepartureTime)), e=parts(new Date(c.expectedDepartureTime||c.aimedDepartureTime));
+        const key=`${k}|${side}|${ymd(a)}|${fmt(a.min)}`;
+        const dest=c.destinationDisplay?.frontText||"";
+        m.set(key,{k,side,date:ymd(a),dep:fmt(a.min),exp:fmt(e.min),delay:Math.round((new Date(c.expectedDepartureTime)-new Date(c.aimedDepartureTime))/60000)||0,
+          cx:!!c.cancellation,live:!!c.realtime,dest});
+        for(const s of c.situations||[]){
+          const pick=a=>(a||[]).find(x=>/^(no|nb|nob)$/i.test(x.language||""))?.value||(a||[])[0]?.value||"";
+          const t=pick(s.summary), d=pick(s.description); if(t||d)sit.set(t+d,{k,t,d});
+        }
+      }
+    }
+    RT=m; SIT=[...sit.values()]; RTtime=new Date(); RTerr=false;
+  }catch(err){RTerr=true}
+  render();
+}
+
+function trips(off){
+  const dt=dateFor(off), t=dayType(dt), date=ymdOff(off), out=[], used=new Set();
+  for(const k of ["f","b"]){
+    if(type!=="all"&&type!==k)continue;
+    for(const r of D[k][dir][t.k]){
+      const [dep,arr,n]=typeof r==="string"?[r,add18(r)]:r;
+      if(n==="xm"&&t.wd===1)continue;
+      if(n==="om"&&t.wd!==1)continue;
+      const key=`${k}|${dir}|${date}|${dep}`, rt=RT?.get(key); if(rt)used.add(key);
+      out.push({k,dep,arr,m:toM(dep),rt});
+    }
+  }
+  // Ekstra avganger som bare finnes i sanntid (bilferja, eller alt fra Vassøy)
+  if(RT)for(const [key,rt] of RT){
+    if(used.has(key)||rt.side!==dir||rt.date!==date)continue;
+    if(type!=="all"&&type!==rt.k)continue;
+    if(rt.k==="b"&&dir==="SV")continue; // kan ikke vite om båten fra byen går innom Vassøy
+    out.push({k:rt.k,dep:rt.dep,arr:null,m:toM(rt.dep),rt,extra:true});
+  }
+  return {list:out.sort((a,b)=>a.m-b.m||(a.k>b.k?1:-1)),t,dt};
+}
+const label=k=>k==="f"?'<span class="tag f">Bilferje</span>':'<span class="tag b">Hurtigbåt</span>';
+const wait=m=>m<60?m+" min":Math.floor(m/60)+" t"+(m%60?" "+m%60+" min":"");
+const effM=x=>x.rt&&x.rt.delay?x.m+x.rt.delay:x.m;
+
+function upcoming(n){
+  const o=oslo(), res=[];
+  for(let off=0;off<3&&res.length<n;off++){
+    for(const x of trips(off).list.filter(x=>!(x.rt&&x.rt.cx)).sort((a,b)=>effM(a)-effM(b))){
+      const until=effM(x)+off*1440-o.min;
+      if(until>=0)res.push({...x,until,off});
+      if(res.length>=n)break;
+    }
+  }
+  return res;
+}
+
+function renderDays(){
+  const html=[0,1,2,3,4,5,6].map(i=>{
+    const dt=dateFor(i);const name=i===0?"I dag":i===1?"I morgen":DAYN[dt.getUTCDay()][0].toUpperCase()+DAYN[dt.getUTCDay()].slice(1);
+    return `<button data-v="${i}" aria-pressed="${i===dayOff}">${name}</button>`}).join("");
+  $("day").innerHTML=html;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function timeHTML(x){
+  if(x.rt&&x.rt.cx)return x.dep;
+  if(x.rt&&x.rt.delay>=2)return `<span class="late">${x.rt.exp}</span><s>${x.dep}</s>`;
+  return x.dep;
+}
+function render(){
+  const o=oslo();
+  $("clock").textContent=fmt(o.min);
+  $("from").textContent=dir==="VS"?"Vassøy":"Stavanger";
+  $("to").textContent=dir==="VS"?"Stavanger":"Vassøy";
+  for(const b of $("type").children)b.setAttribute("aria-pressed",b.dataset.v===type);
+
+  const st=$("rt");
+  st.className="rt"+(RTerr?" err":RT?" ok":"");
+  if(RTerr)$("rtt").textContent="Fikk ikke hentet sanntid. Viser rutetabell.";
+  else if(RT)$("rtt").textContent="Sanntid fra Entur, oppdatert "+fmt(parts(RTtime).min);
+
+  const sits=SIT.filter(s=>type==="all"||s.k===type);
+  $("sit").hidden=!sits.length;
+  $("sit").innerHTML=sits.map(s=>`<p><b>${s.k==="f"?"Bilferje":"Hurtigbåt"}: ${esc(s.t)}</b>${s.d&&s.d!==s.t?"<br>"+esc(s.d):""}</p>`).join("");
+
+  const up=upcoming(3);
+  if(up.length){
+    const a=up[0];
+    $("nlabel").textContent=a.off===0?"Neste avgang":a.off===1?"Neste avgang i morgen":"Neste avgang "+DAYN[dateFor(a.off).getUTCDay()];
+    $("ntime").innerHTML=a.rt&&a.rt.delay>=2?`${a.rt.exp}<s>${a.dep}</s>`:a.dep;
+    $("nin").textContent=(a.until===0?"går nå":"om "+wait(a.until))+(a.rt&&a.rt.delay>=2?` (${a.rt.delay} min forsinket)`:"");
+    $("ntag").innerHTML=label(a.k)+(a.arr&&!(a.rt&&a.rt.delay>=2)?` <span style="color:#9fc3d3;font-size:14px">fremme ${a.arr}</span>`:"")+(a.rt&&a.rt.live?` <span style="color:#9fc3d3;font-size:14px">· sanntid</span>`:"");
+    const rest=up.slice(1).map(x=>`${x.rt&&x.rt.delay>=2?x.rt.exp:x.dep} ${x.k==="f"?"bilferje":"hurtigbåt"}`).join("  ·  ");
+    $("nalt").textContent=rest?"Deretter: "+rest:"";
+  }else{$("ntime").textContent="–";$("nin").textContent="";$("ntag").innerHTML="";$("nalt").textContent="Ingen flere avganger funnet.";}
+
+  const {list,t}=trips(dayOff);
+  let nextMarked=false;
+  const items=list.map(x=>{
+    let cls=x.rt&&x.rt.cx?"cx":"";
+    if(dayOff===0){if(effM(x)<o.min)cls+=" past";else if(!nextMarked&&!cls){cls="next";nextMarked=true}}
+    const pier=x.k==="f"?(dir==="VS"?"Vassøy ferjekai":"Fiskepirterminalen"):(dir==="VS"?"Vassøy hurtigbåtkai":"Fiskepirterminalen");
+    let head=x.arr?"Fremme "+x.arr:x.extra?"Ekstra avgang":"Rundtur";
+    if(x.rt&&x.rt.cx)head='<span class="cxl">Innstilt</span>';
+    else if(x.rt&&x.rt.delay>=2)head=`<span class="late">${x.rt.delay} min forsinket</span>`;
+    return `<li class="${cls}"><span class="tm">${timeHTML(x)}</span><span class="info"><b>${head}</b><br>${pier}</span>${label(x.k)}</li>`;
+  });
+  let pre="";
+  if(t.special)pre='<li><span class="info" style="grid-column:1/-1"><b>Egne helligdagstider i dag.</b> Sjekk Kolumbus før du reiser.</span></li>';
+  if(t.holiday)pre='<li><span class="info" style="grid-column:1/-1"><b>Helligdag:</b> søndagsruter.</span></li>';
+  $("list").innerHTML=pre+(items.join("")||'<li class="empty">Ingen avganger.</li>');
+}
+
+$("swap").addEventListener("click",()=>{dir=dir==="VS"?"SV":"VS";store.set("vs-dir",dir);render()});
+$("type").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;type=b.dataset.v;store.set("vs-type",type);render()});
+$("day").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;dayOff=+b.dataset.v;renderDays();render()});
+$("rf").addEventListener("click",loadRT);
+renderDays();render();loadRT();
+setInterval(()=>{if(!document.hidden)render()},20000);
+setInterval(()=>{if(!document.hidden)loadRT()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){renderDays();loadRT()}});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
